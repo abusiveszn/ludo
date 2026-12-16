@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ludo</title>
+<meta name="claude:search" content="A browser Ludo board game for one player against three computer opponents. Choose Easy, Medium or Hard, roll the dice, race four pieces around the cross-shaped board and capture rivals. Similar to Parcheesi or Sorry!, with a red, green, yellow and blue board.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e4e9f1;--ink:#141b28;--mute:#566176;--board:#fbfcfe;--line:#c5cddb;--panel:#fff;--edge:rgba(20,27,40,.55);--btn:#c93d35;--R:#c93d35;--G:#2c9a58;--Y:#e8b320;--B:#2d6bd1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e141f;--ink:#e8ecf3;--mute:#98a3b8;--board:#1b2332;--line:#2f3a50;--panel:#1b2332;--edge:rgba(255,255,255,.7);--R:#e5544b;--G:#3cb872;--Y:#f1c232;--B:#4a85ec}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e141f;--ink:#e8ecf3;--mute:#98a3b8;--board:#1b2332;--line:#2f3a50;--panel:#1b2332;--edge:rgba(255,255,255,.7);--R:#e5544b;--G:#3cb872;--Y:#f1c232;--B:#4a85ec}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:600px;margin:0 auto;padding:16px 14px 28px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:2.4rem;font-weight:800;letter-spacing:-.02em}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{font:inherit;font-weight:700;border:0;background:none;color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--B);outline-offset:2px}
+.hint{margin:8px 0 12px;color:var(--mute);font-size:.92rem;min-height:1.3em}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--panel);border:2px solid transparent;border-radius:10px;padding:6px 8px;font-size:.85rem;font-weight:700;min-width:0}
+.chip i{width:12px;height:12px;border-radius:50%;flex:none}
+.chip b{margin-left:auto;color:var(--mute);font-weight:500}
+.chip.on{border-color:var(--ink)}
+#board{display:block;width:100%;height:auto;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.star{font-size:.95px;text-anchor:middle;dominant-baseline:central;fill:#f2b807;stroke:var(--ink);stroke-width:.03px;pointer-events:none}
+.pc .ring{fill:none;stroke:var(--ink);stroke-width:.08;opacity:0}
+.pc .body{fill:var(--pc);stroke:var(--edge);stroke-width:.06}
+.pc .gl{fill:#fff;opacity:.4}
+.pc.safe .body{stroke:#f2c200;stroke-width:.14}
+.ready .pc{transition:transform .13s linear}
+.pc.can{cursor:pointer}
+.pc.can .ring{opacity:1;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.ready .pc{transition:none}.pc.can .ring{animation:none}}
+.panel{display:flex;align-items:center;gap:16px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+#die{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:68px;height:68px;padding:10px;box-sizing:border-box;border:2px solid var(--ink);border-radius:16px;flex:none;cursor:pointer}
+#die span{border-radius:50%;margin:auto;width:11px;height:11px}
+#die span.on{background:var(--ink)}
+.side{flex:1;min-width:0}
+#msg{margin:0 0 10px;font-weight:700;font-size:1.05rem;line-height:1.3}
+#roll,#again{font:inherit;font-weight:800;border:0;border-radius:12px;padding:11px 22px;cursor:pointer}
+#roll{background:var(--btn);color:#fff;font-size:1.05rem}
+#roll:disabled{opacity:.4;cursor:default}
+.tbar{height:6px;background:var(--line);border-radius:3px;margin:0 0 6px;overflow:hidden}
+#bar{height:100%;width:0;background:var(--btn);transition:width 1s linear}
+#clock{margin:0 0 10px;font-size:.85rem;color:var(--mute);min-height:1.2em}
+#again{background:none;color:var(--ink);border:2px solid var(--line);margin-top:14px}
+.foot{color:var(--mute);font-size:.88rem;line-height:1.5;margin:14px 0 0}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>Ludo</h1>
+<div class="seg" role="group" aria-label="Difficulty">
+<button data-d="easy" aria-pressed="false">Easy</button>
+<button data-d="medium" aria-pressed="true">Medium</button>
+<button data-d="hard" aria-pressed="false">Hard</button>
+</div>
+</header>
+<p class="hint" id="hint"></p>
+<div class="chips" id="chips"></div>
+<svg id="board" viewBox="0 0 15 15" role="img" aria-label="Ludo board"></svg>
+<div class="panel">
+<div id="die" aria-label="Dice"></div>
+<div class="side"><p id="msg" aria-live="polite"></p><div class="tbar"><div id="bar"></div></div><p id="clock"></p><button id="roll">Roll dice</button></div>
+</div>
+<button id="again">New game</button>
+<p class="foot">You are red. Roll a 6 to bring a piece out. Sixes, captures and reaching home give you another turn. Land on an opponent to send it back to base, unless it sits on a coloured starting square or a gold star: pieces there are safe and glow gold. Reach home with an exact roll. You have 30 seconds for each step of your turn; if time runs out, the game plays that step for you. First to bring all four pieces home wins.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const NAMEC=['Red','Green','Yellow','Blue'];
+const CV=['var(--R)','var(--G)','var(--Y)','var(--B)'];
+const OFF=[0,13,26,39];
+const runs=[[1,6,1,0,5],[6,5,0,-1,6],[7,0,1,0,2],[8,1,0,1,5],[9,6,1,0,6],[14,7,0,1,2],[13,8,-1,0,5],[8,9,0,1,6],[7,14,-1,0,2],[6,13,0,-1,5],[5,8,-1,0,6],[0,7,0,-1,2]];
+const TRACK=[];runs.forEach(([x,y,dx,dy,n])=>{for(let i=0;i<n;i++)TRACK.push([x+dx*i,y+dy*i])});
+const HOMECOL=[[1,7,1,0],[7,1,0,1],[13,7,-1,0],[7,13,0,-1]];
+const FIN=[[6.55,7.5],[7.5,6.55],[8.45,7.5],[7.5,8.45]];
+const BASEO=[[0,0],[9,0],[9,9],[0,9]];
+const SLOT=[[1.9,1.9],[4.1,1.9],[1.9,4.1],[4.1,4.1]];
+const HINTS={easy:'Easy: the computer picks moves at random.',medium:'Medium: the computer goes for captures and progress.',hard:'Hard: the computer also avoids danger and escapes threats.'};
+let S,pieceEls=[],gidN=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const tick=async(g,ms)=>{await sleep(ms);return g===S.gid};
+const isSafe=a=>a%13===0||a%13===8;
+const absIdx=(c,p)=>(OFF[c]+p)%52;
+const msg=t=>{$('#msg').textContent=t};
+const who=c=>c?NAMEC[c]:'You';
+let tmr=null;
+function stopTimer(){clearInterval(tmr);tmr=null;$('#clock').textContent='';$('#bar').style.width='0'}
+function showTime(t){$('#clock').textContent=`${t} seconds left`;$('#bar').style.width=(t/30*100)+'%'}
+function startTimer(g){
+stopTimer();let t=30;showTime(t);
+tmr=setInterval(()=>{if(g!==S.gid||S.over){stopTimer();return}t--;showTime(t);if(t<=0){stopTimer();autoPlay(g)}},1000)}
+function autoPlay(g){
+if(g!==S.gid||S.turn!==0||S.busy||S.over)return;
+if(S.phase==='roll'){msg('Time is up. Rolling for you.');roll()}
+else if(S.phase==='pick'){msg('Time is up. Moving for you.');doMove(0,S.hl[Math.random()*S.hl.length|0],S.dice,g)}}
+
+/* board */
+let h=`<rect width="15" height="15" style="fill:var(--board)"/>`;
+for(let c=0;c<4;c++){const[bx,by]=BASEO[c];
+h+=`<rect x="${bx}" y="${by}" width="6" height="6" style="fill:${CV[c]}"/><rect x="${bx+.8}" y="${by+.8}" width="4.4" height="4.4" rx=".5" style="fill:var(--board)"/>`;
+SLOT.forEach(s=>h+=`<circle cx="${bx+s[0]}" cy="${by+s[1]}" r=".5" style="fill:${CV[c]};opacity:.3"/>`)}
+TRACK.forEach(([x,y],k)=>{h+=`<rect x="${x}" y="${y}" width="1" height="1" style="fill:${k%13===0?CV[k/13]:'var(--board)'};stroke:var(--line);stroke-width:.04"/>`;
+if(k%13===8)h+=`<text x="${x+.5}" y="${y+.55}" class="star">★</text>`});
+HOMECOL.forEach(([x,y,dx,dy],c)=>{for(let k=0;k<5;k++)h+=`<rect x="${x+dx*k}" y="${y+dy*k}" width="1" height="1" style="fill:${CV[c]};opacity:.85;stroke:var(--line);stroke-width:.04"/>`});
+[[6,6,6,9],[6,6,9,6],[9,6,9,9],[6,9,9,9]].forEach(([a,b,c2,d],k)=>{const o=[0,1,2,3][k];h+=`<polygon points="${a},${b} ${c2},${d} 7.5,7.5" style="fill:${CV[[0,1,2,3][k]]}"/>`});
+for(let c=0;c<4;c++)for(let i=0;i<4;i++)h+=`<g class="pc" style="--pc:${CV[c]}"><circle class="ring" r=".53"/><circle class="body" r=".37"/><circle class="gl" r=".13"/></g>`;
+$('#board').innerHTML=h;
+pieceEls=[...document.querySelectorAll('.pc')];
+pieceEls.forEach((el,n)=>el.addEventListener('click',()=>pick(n%4)));
+$('#chips').innerHTML=CV.map((v,c)=>`<div class="chip"><i style="background:${v}"></i>${c?NAMEC[c]:'You'}<b>0/4</b></div>`).join('');
+const pats={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+$('#die').innerHTML='<span></span>'.repeat(9);
+const setDie=v=>[...$('#die').children].forEach((s,k)=>s.classList.toggle('on',(pats[v]||[]).includes(k)));
+
+/* rules */
+function pos(c,i,p){
+if(p===-1)return[BASEO[c][0]+SLOT[i][0],BASEO[c][1]+SLOT[i][1]];
+if(p<=50){const t=TRACK[absIdx(c,p)];return[t[0]+.5,t[1]+.5]}
+if(p<=55){const q=HOMECOL[c],k=p-51;return[q[0]+q[2]*k+.5,q[1]+q[3]*k+.5]}
+return FIN[c].slice();
+}
+function legal(c,d){const m=[];S.pc[c].forEach((p,i)=>{if(p===-1){if(d===6)m.push(i)}else if(p+d<=56)m.push(i)});return m}
+function victims(c,np){
+if(np>50)return[];const a=absIdx(c,np);if(isSafe(a))return[];
+const v=[];for(let o=0;o<4;o++){if(o===c)continue;S.pc[o].forEach((q,j)=>{if(q>=0&&q<=50&&absIdx(o,q)===a)v.push([o,j])})}return v}
+
+/* computer */
+function danger(c,a){let n=0;for(let o=0;o<4;o++){if(o===c)continue;S.pc[o].forEach(q=>{if(q>=0&&q<=50){const d=(a-absIdx(o,q)+52)%52;if(d>=1&&d<=6&&q+d<=50)n+=1/6}})}return n}
+function score(c,i,d){
+const p=S.pc[c][i],np=p===-1?0:p+d;let s=0;
+const v=victims(c,np);
+if(v.length)s+=60+v.reduce((a,[o,j])=>a+S.pc[o][j],0)*.6;
+if(np===56)s+=45;
+if(p===-1)s+=28;
+if(np>50&&p<=50)s+=22;
+s+=np*.35;
+if(S.diff==='hard'){
+if(np<=50){const a=absIdx(c,np);if(isSafe(a))s+=10;else s-=danger(c,a)*(25+np*.8)}
+if(p>=0&&p<=50){const a0=absIdx(c,p);if(!isSafe(a0))s+=danger(c,a0)*(15+p*.6)}
+}
+return s}
+function choose(c,m,d){
+if(S.diff==='easy')return m[Math.random()*m.length|0];
+const noise=S.diff==='hard'?3:35;let best=m[0],bs=-1e9;
+m.forEach(i=>{const s=score(c,i,d)+Math.random()*noise;if(s>bs){bs=s;best=i}});
+return best}
+
+/* flow */
+function newGame(diff){
+S={pc:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,dice:0,phase:'roll',busy:false,over:false,diff:diff||(S&&S.diff)||'medium',gid:++gidN,hl:[]};
+setDie(0);msg('Your turn. Roll the dice. You need a 6 to bring a piece out.');
+$('#hint').textContent=HINTS[S.diff];
+document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.diff));
+startTimer(S.gid);
+render()}
+async function roll(){
+if(S.busy||S.over||S.phase!=='roll')return;
+const g=S.gid,c=S.turn;S.busy=true;S.hl=[];stopTimer();render();
+for(let k=0;k<7;k++){setDie(1+Math.random()*6|0);if(!await tick(g,60))return}
+const d=S.dice=1+Math.random()*6|0;setDie(d);
+const m=legal(c,d);
+if(!m.length){msg(`${who(c)} rolled ${d}: no move.`);if(!await tick(g,900))return;return endTurn(false,g)}
+if(c===0){
+S.phase='pick';S.hl=m;
+if(m.length===1){msg(`You rolled ${d}.`);render();if(!await tick(g,450))return;return doMove(0,m[0],d,g)}
+S.busy=false;msg(`You rolled ${d}. Pick a piece to move.`);render();startTimer(g);
+}else{
+msg(`${NAMEC[c]} rolled ${d}.`);if(!await tick(g,650))return;
+doMove(c,choose(c,m,d),d,g)}}
+function pick(i){if(S.turn===0&&S.phase==='pick'&&!S.busy&&S.hl.includes(i))doMove(0,i,S.dice,S.gid)}
+async function doMove(c,i,d,g){
+S.busy=true;S.hl=[];S.phase='move';stopTimer();
+if(S.pc[c][i]===-1){S.pc[c][i]=0;render();if(!await tick(g,250))return}
+else for(let k=0;k<d;k++){S.pc[c][i]++;render();if(!await tick(g,130))return}
+const np=S.pc[c][i];let bonus=d===6,note='';
+const v=victims(c,np);
+if(v.length){v.forEach(([o,j])=>S.pc[o][j]=-1);bonus=true;note=`${who(c)} captured ${v[0][0]?NAMEC[v[0][0]]:'you'}!`}
+if(np===56){bonus=true;note=(note?note+' ':'')+`${who(c)} got a piece home.`}
+render();
+if(S.pc[c].every(p=>p===56)){S.over=true;msg(c===0?'You win! 🎉':`${NAMEC[c]} wins. Try again?`);render();return}
+if(note)msg(note);
+if(!await tick(g,note?950:250))return;
+endTurn(bonus,g)}
+function endTurn(bonus,g){
+if(!bonus)S.turn=(S.turn+1)%4;
+S.phase='roll';S.busy=false;render();
+if(S.turn===0){msg(bonus?'Extra turn. Roll again.':'Your turn. Roll the dice.');startTimer(g)}
+else setTimeout(()=>{if(g===S.gid)roll()},500)}
+
+function render(){
+const items=[];
+for(let c=0;c<4;c++)for(let i=0;i<4;i++)items.push({c,i,xy:pos(c,i,S.pc[c][i])});
+const groups={};items.forEach(it=>(groups[it.xy.join()]=groups[it.xy.join()]||[]).push(it));
+Object.values(groups).forEach(a=>{if(a.length>1)a.forEach((it,k)=>{const t=2*Math.PI*k/a.length;it.xy=[it.xy[0]+Math.cos(t)*.2,it.xy[1]+Math.sin(t)*.2]})});
+items.forEach(it=>{const el=pieceEls[it.c*4+it.i];el.style.transform=`translate(${it.xy[0]}px,${it.xy[1]}px)`;
+el.classList.toggle('can',S.turn===0&&S.phase==='pick'&&!S.over&&it.c===0&&S.hl.includes(it.i));const p=S.pc[it.c][it.i];el.classList.toggle('safe',p>=0&&(p>50||isSafe(absIdx(it.c,p))))});
+document.querySelectorAll('.chip').forEach((el,c)=>{el.classList.toggle('on',S.turn===c&&!S.over);el.querySelector('b').textContent=S.pc[c].filter(p=>p===56).length+'/4'});
+$('#roll').disabled=S.busy||S.over||S.turn!==0||S.phase!=='roll'}
+
+$('#roll').addEventListener('click',roll);
+$('#die').addEventListener('click',roll);
+$('#again').addEventListener('click',()=>newGame());
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>newGame(b.dataset.d)));
+newGame('medium');
+requestAnimationFrame(()=>requestAnimationFrame(()=>$('#board').classList.add('ready')));
+</script>
+</body>
+</html>
